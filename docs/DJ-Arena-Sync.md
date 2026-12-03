@@ -1,24 +1,14 @@
-# DJ Arena Sync — Windows / Web
+# DJ Arena Sync — mêmes comptes Web et Windows
 
-Le client Windows démarre en mode local, même sans Internet. Le bouton DJ Arena Sync permet de saisir l'adresse HTTPS du site et le jeton individuel généré dans le compte web. Le jeton peut être mémorisé de façon chiffrée pour l'utilisateur Windows et la synchronisation au démarrage est facultative. Déconnecter ne supprime pas les MP3 locaux; la révocation du jeton se fait sur le site.
+Le site officiel https://arena-dj-20.replit.app fournit les comptes. Le bouton DJ Arena Sync sous Windows utilise le courriel et le mot de passe du même compte, sans code ni jeton manuel. Le mot de passe n'est pas enregistré. L'option Rester connecté conserve uniquement le jeton de session, chiffré par Windows DPAPI. Une session mémorisée permet l'accès aux fichiers téléchargés hors ligne et la synchronisation au démarrage, si activée. La déconnexion revient à la bibliothèque locale et conserve les fichiers du compte dans son profil séparé. Les téléchargements sont séparés par identifiant de compte; ils ne constituent pas un coffre chiffré contre un utilisateur ayant accès au même profil Windows. Les profils locaux et les réglages locaux préexistants restent disponibles en mode local.
 
-## Contrat d'API attendu du site
-- HTTPS, sans redirection. Toutes les requêtes portent Authorization: Bearer <jeton>.
-- GET /api/desktop/library : objet JSON avec un tableau tracks, chacun contenant id (UUID), title, category, fileName (MP3), sizeBytes (entier positif), sha256 (64 caractères hexadécimaux du fichier original).
+## API
+- POST /api/desktop/login avec {email,password} ; retourne {token,user:{id,email,displayName}}, id UUID stable de l'utilisateur web, 401 si mauvais identifiants. Aucun code, aucune redirection.
+- POST /api/desktop/logout avec Authorization: Bearer pour révoquer la session.
+- GET /api/desktop/library avec Authorization: Bearer ; {tracks:[{id,title,category,fileName,sizeBytes,sha256}]}.
+- GET /api/desktop/tracks/{id}/download avec Authorization: Bearer ; 200 ou 206 et Content-Range exact. Vérifier l'appartenance au compte sur le serveur à chaque requête.
 - Catégories : all, entracte, finGame, PPLocal, PPvis, buts, warmup.
-- GET /api/desktop/tracks/{id}/download : octets originaux, réponse 200 ou 206 avec Content-Range exact pour une reprise. Chaque requête doit vérifier l'appartenance au compte.
-- 401/403 pour les jetons invalides/révoqués ou accès non autorisé.
+- HTTPS uniquement sur le domaine officiel, aucune redirection. Les jetons sont opaques, révocables et ne sont pas affichés à l'utilisateur.
 
-Les fichiers sont rangés dans la bibliothèque importée de l'application, sous LocalAppData/ArenaDJ/musiques. Les fichiers sont validés par taille et SHA-256 avant d'être rendus visibles; une reprise utilise le fichier partiel. Aucun fichier MP3 local existant n'est écrasé ou supprimé. Le même contenu n'est téléchargé qu'une fois par catégorie; les anciennes musiques intégrées à l'installateur restent séparées. Le client conserve les titres personnalisés locaux.
-
-## Portée actuelle
-Synchronisation des MP3 et des catégories de jeu, titre, progression et reprise. Les playlists personnalisées web, BPM, artistes, pochettes, dossier configurable et analyse audio ne sont pas encore intégrés au client; la synchronisation automatique est limitée au démarrage. Les fichiers téléchargés restent accessibles à l'utilisateur Windows local après déconnexion, conformément au mode hors ligne. Les anciennes classes cloud PostgreSQL ne sont plus utilisées au démarrage.
-
-## Validation avant publication
-1. Compiler le client Windows et vérifier l'installation.
-2. Créer deux comptes web et tester qu'aucun ne peut accéder aux morceaux privés de l'autre, même via un ID direct.
-3. Ajouter un MP3 dans chacune des catégories; vérifier lecture et titres locaux sans Internet après synchronisation.
-4. Synchroniser deux fois, vérifier l'absence de doublons par catégorie et la préservation des MP3 locaux.
-5. Interrompre un transfert puis le reprendre; vérifier SHA-256, et qu'un fichier partiel n'est jamais visible comme MP3.
-6. Révoquer le jeton et vérifier les refus, démarrage local, absence de secrets en clair dans les réglages.
-7. Tester synchronisation au démarrage, déconnexion et lecture existante.
+## À valider avant publication
+Compiler Windows et tester deux comptes, inscription web et connexion Windows, séparation des bibliothèques et changement de compte, déconnexion en ligne et hors ligne, révocation, expiration de session, téléchargement, reprise et empreinte SHA-256, lecture hors ligne. Les playlists web arbitraires, les pochettes/BPM et la remontée des fichiers importés localement vers le web ne sont pas encore intégrées.

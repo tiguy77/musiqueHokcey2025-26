@@ -43,13 +43,17 @@ public sealed class ArenaLibrary
 
     public static string SettingsFolder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArenaDJ");
-    public string ImportedRoot => Path.Combine(SettingsFolder, "musiques");
-    private string SettingsPath => Path.Combine(SettingsFolder, "preferences.json");
+    private readonly string profileFolder;
+    public string ImportedRoot => Path.Combine(profileFolder, "musiques");
+    private string SettingsPath => Path.Combine(profileFolder, "preferences.json");
     private readonly string legacyRoot;
     public ArenaPreferences Preferences { get; private set; } = new();
 
-    public ArenaLibrary(string applicationRoot)
+    public ArenaLibrary(string applicationRoot, Guid? accountId = null)
     {
+        profileFolder = accountId.HasValue
+            ? Path.Combine(SettingsFolder, "comptes", accountId.Value.ToString("D"))
+            : SettingsFolder;
         legacyRoot = Path.Combine(applicationRoot, "netX", "musiques");
     }
 
@@ -63,7 +67,7 @@ public sealed class ArenaLibrary
 
     public void Save()
     {
-        Directory.CreateDirectory(SettingsFolder);
+        Directory.CreateDirectory(profileFolder);
         var temporary = SettingsPath + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(Preferences, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temporary, SettingsPath, true);

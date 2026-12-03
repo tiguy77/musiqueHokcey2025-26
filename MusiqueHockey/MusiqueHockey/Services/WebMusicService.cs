@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 
 namespace MusiqueHockey.Services;
 
+internal sealed record WebAccount(Guid Id, string Email, string DisplayName);
+internal sealed record WebLogin(string Token, WebAccount User);
 internal sealed record WebTrack(Guid Id, string Title, string Category, string FileName, long SizeBytes, string Sha256);
 internal sealed record WebLibrary(WebTrack[] Tracks);
 internal sealed record WebSyncItem(string Path, string Title, bool Downloaded);
@@ -12,6 +14,7 @@ internal sealed record WebSyncResult(List<WebSyncItem> Items, List<string> Error
 
 internal sealed class WebMusicService
 {
+    internal const string OfficialServer = "https://arena-dj-20.replit.app";
     private const long MaxTrackBytes = 1024L * 1024 * 1024;
     private static readonly HttpClient Client = new(new HttpClientHandler
     {
@@ -34,6 +37,30 @@ internal sealed class WebMusicService
         this.token = token;
     }
 
+    internal static async Task<WebLogin> LoginAsync(string email, string password, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(OfficialServer + "/api/desktop/login"));
+        request.Content = JsonContent.Create(new { email = email.Trim(), password });
+        using var response = await Client.SendAsync(request, ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            throw new UnauthorizedAccessException("Courriel ou mot de passe incorrect.");
+        CheckResponse(response);
+        var login = await response.Content.ReadFromJsonAsync<WebLogin>(cancellationToken: ct);
+        if (login?.User is null || login.User.Id == Guid.Empty ||
+            string.IsNullOrWhiteSpace(login.User.Email) || string.IsNullOrWhiteSpace(login.Token) ||
+            login.Token.Any(char.IsWhiteSpace))
+            throw new InvalidDataException("Réponse de connexion invalide.");
+        return login;
+    }
+
+    internal async Task LogoutAsync(CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, "/api/desktop/logout"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await Client.SendAsync(request, ct);
+        if (response.StatusCode != HttpStatusCode.Unauthorized) CheckResponse(response);
+    }
+
     private HttpRequestMessage Request(string path)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, new Uri(origin, path));
@@ -44,7 +71,7 @@ internal sealed class WebMusicService
     private static void CheckResponse(HttpResponseMessage response)
     {
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-            throw new UnauthorizedAccessException("Jeton invalide, expiré, révoqué ou accès refusé.");
+            throw new UnauthorizedAccessException("Session expirée ou accès refusé. Reconnectez-vous avec votre compte DJ Arena.");
         response.EnsureSuccessStatusCode();
     }
 

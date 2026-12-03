@@ -6,7 +6,9 @@ namespace MusiqueHockey.Services;
 
 internal sealed class WebSyncSettings
 {
-    public string Server { get; set; } = "";
+    public Guid? AccountId { get; set; }
+    public string Email { get; set; } = "";
+    public string DisplayName { get; set; } = "";
     public string? ProtectedToken { get; set; }
     public bool AutoSync { get; set; }
     private static string SettingsPath => Path.Combine(ArenaLibrary.SettingsFolder, "web-sync.json");
