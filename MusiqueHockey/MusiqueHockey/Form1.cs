@@ -38,13 +38,8 @@ namespace MusiqueHockey
         private int currentTrackIndex = 0;
         private int warmupTrackIndex = 0;
         private Musique musiqueEnCours;
-        private readonly CloudMusicService? cloudMusicService;
-        private readonly AppUser? currentUser;
-
-        public Form1(CloudMusicService? cloudMusicService = null, AppUser? currentUser = null)
+        public Form1()
         {
-            this.cloudMusicService = cloudMusicService;
-            this.currentUser = currentUser;
             InitializeComponent();
             basePath = AppDomain.CurrentDomain.BaseDirectory;
             butPath = Path.Combine(basePath, "netX\\musiques\\");
@@ -59,48 +54,12 @@ namespace MusiqueHockey
             InitPowerPlayPlaylist();
             InitPKPlaylist();
             InitEntracte();
-            UserLabel.Text = currentUser?.DisplayName ?? "Mode local";
-            SyncButton.Enabled = cloudMusicService is not null;
-            SyncButton.Text = cloudMusicService is null
-                ? "☁  Cloud non configuré"
-                : "☁  Télécharger les musiques";
-            StatusLabel.Text = cloudMusicService is null
-                ? $"Mode hors ligne • {playlist.Count} pistes locales"
-                : $"Prêt • {playlist.Count} pistes locales";
+            ConfigureWebSync();
         }
 
         private async void SyncButton_Click(object sender, EventArgs e)
         {
-            if (cloudMusicService is null)
-            {
-                MessageBox.Show(
-                    "Configurez MUSIQUE_HOCKEY_DATABASE_URL pour activer la connexion et la synchronisation cloud. Les musiques locales restent disponibles sans cette configuration.",
-                    "Cloud non configuré", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            SyncButton.Enabled = false;
-            SyncButton.Text = "Synchronisation…";
-            try
-            {
-                var root = Path.Combine(basePath, "netX", "musiques");
-                var progress = new Progress<(int current, int total, string title)>(item =>
-                    StatusLabel.Text = $"Téléchargement {item.current}/{item.total} • {item.title}");
-                var count = await cloudMusicService.DownloadAllAsync(root, progress);
-                InitPlaylist(); InitPowerPlayPlaylist(); InitPKPlaylist(); InitEntracte();
-                StatusLabel.Text = $"À jour • {count} pistes téléchargées";
-                MessageBox.Show($"{count} pistes sont maintenant disponibles hors ligne.", "Synchronisation terminée", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-            catch (Exception exception)
-            {
-                StatusLabel.Text = "Échec de la synchronisation";
-                MessageBox.Show($"Téléchargement impossible.\n\n{exception.Message}", "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            finally
-            {
-                SyncButton.Enabled = true;
-                SyncButton.Text = "☁  Télécharger les musiques";
-            }
+            await ConfigureAndSyncWebAsync();
         }
         private void InitEquipes()
         {
