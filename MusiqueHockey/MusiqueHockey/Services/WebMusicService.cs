@@ -80,7 +80,7 @@ internal sealed class WebMusicService
             {
                 errors.Add($"{track.Title} : délai dépassé; reprise au prochain essai.");
             }
-            catch (Exception error) when (error is IOException or HttpRequestException or ArgumentException)
+            catch (Exception error) when (error is IOException or InvalidDataException or HttpRequestException or ArgumentException)
             {
                 errors.Add($"{track.Title} : {error.Message}");
             }
